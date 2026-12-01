@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<ProjectType>ProgramLibrary</ProjectType>
+	</PropertyGroup>
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <RootNamespace>PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner</RootNamespace>
+        <Deterministic>false</Deterministic>
+        <AssemblyTitle>EPI.ContemporaryResearch.Tuner</AssemblyTitle>
+        <Company>PepperDash Technologies</Company>
+        <Description>This software is a plugin designed to work as a part of PepperDash Essentials for Crestron control processors. This plugin allows for control of Contemporary Researcy tuners.</Description>
+        <Copyright>Copyright 2024</Copyright>
+        <Version>2.0.0-local</Version>
+        <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+        <InformationalVersion>$(Version)</InformationalVersion>
+        <OutputPath>bin\$(Configuration)\</OutputPath>
+        <Authors>PepperDash Technologies</Authors>
+        <PackageId>PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner</PackageId>
+        <PackageProjectUrl>https://github.com/PepperDash/epi-contemporaryresearch-tuner</PackageProjectUrl>
+        <PackageTags>crestron 4series contemporary research tuner</PackageTags>
+    </PropertyGroup>
+
+  <PropertyGroup>
+    <ProjectType>ProgramLibrary</ProjectType>
+  </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    	<DefineConstants>$(DefineConstants);SERIES4</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Remove="Properties\**" />
+        <EmbeddedResource Remove="Properties\**" />
+        <None Remove="Properties\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="PepperDash.Essentials.Core" Version="3.0.0-rc.20" />
+    </ItemGroup>
+</Project>
