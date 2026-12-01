@@ -271,6 +271,8 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
                 };
                 updateStatic();
                 DeviceInfoChanged += (d, a) => updateStatic();
+                // HasPresets changes when presets are loaded or edited, so refresh the capability flags then too
+                PresetsChanged += (s, a) => updateStatic();
                 trilist.OnlineStatusChange += (d, a) =>
                 {
                     if (!a.DeviceOnLine) return;
@@ -751,6 +753,16 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
 
 
         public DevicePresetsModel TvPresets { get; private set; }
+
+        /// <summary>Raised when presets are loaded or saved, i.e. when <see cref="HasPresets"/> may have changed</summary>
+        public event EventHandler PresetsChanged;
+
+        private void OnPresetsChanged()
+        {
+            var handler = PresetsChanged;
+            if (handler != null) handler(this, EventArgs.Empty);
+        }
+
         public void LoadPresets(string filePath)
         {
             if (TvPresets != null)
@@ -760,6 +772,8 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
             else
             {
                 TvPresets = new DevicePresetsModel(Key + "-presets", this, filePath);
+                TvPresets.PresetsLoaded += (s, a) => OnPresetsChanged();
+                TvPresets.PresetsSaved += presets => OnPresetsChanged();
                 DeviceManager.AddDevice(TvPresets);
             }
 

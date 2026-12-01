@@ -51,6 +51,14 @@ public class ProtocolTests
     }
 
     [Theory]
+    [InlineData("<1T?")]
+    [InlineData("<1TX032U0A0002x0")]
+    public void Status_Rejects_Unknown_Power_State(string line)
+    {
+        TryParseStatus(line, out _, out _).Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData("<1VU63Ux100", 100, false)]
     [InlineData("<1VU32Mx050", 50, true)]
     [InlineData("<1VM00Ux000", 0, false)]

@@ -112,7 +112,10 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
             channel = null;
             if (data == null || data.Length < 4) return false;
 
-            powerOn = char.ToUpperInvariant(data[3]) == 'U';
+            // only U (on) and M (off) are valid; reject anything else (e.g. a truncated or corrupt line) rather than report power off
+            var state = char.ToUpperInvariant(data[3]);
+            if (state != 'U' && state != 'M') return false;
+            powerOn = state == 'U';
 
             int major, minor;
             if (data.Length >= 7 && int.TryParse(data.Substring(4, 3), out major))

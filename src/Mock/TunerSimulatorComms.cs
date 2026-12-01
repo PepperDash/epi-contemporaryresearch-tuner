@@ -21,6 +21,9 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
 
         private readonly TunerSimulator _tuner;
         private readonly object _sync = new object();
+        // replies are delivered strictly in the order they were produced, by a single drain task
+        private readonly Queue<KeyValuePair<DateTime, string>> _pending = new Queue<KeyValuePair<DateTime, string>>();
+        private bool _draining;
         private Timer _rampTimer;
         private bool _offline;
         private bool _connected;
@@ -57,17 +60,14 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
         {
             if (_offline || string.IsNullOrEmpty(text)) return;
 
-            IList<string> responses;
             lock (_sync)
             {
-                // a command string may carry several commands, each ending in CR
-                var all = new List<string>();
+                // a command string may carry several commands, each ending in CR; replies are enqueued in the same
+                // critical section that processes them so their order always matches the order of the commands
                 foreach (var command in text.Split(new[] { '\r' }, StringSplitOptions.RemoveEmptyEntries))
                     foreach (var response in _tuner.Process(command))
-                        all.Add(response);
-                responses = all;
+                        EnqueueLocked(response);
             }
-            Emit(responses);
         }
 
         public void SendBytes(byte[] bytes)
@@ -84,26 +84,51 @@ namespace PepperDash.Essentials.Plugins.ContemporaryResearch.Tuner
         /// <summary>Console: deliver a raw line to the plugin, e.g. to mimic a front panel change</summary>
         public void SimulateLine(string line)
         {
-            Emit(new[] { line });
+            lock (_sync) EnqueueLocked(line);
         }
 
         private void OnRampTick(object state)
         {
-            string audio;
-            lock (_sync) audio = _tuner.Tick();
-            if (audio != null && !_offline) Emit(new[] { audio });
+            lock (_sync)
+            {
+                var audio = _tuner.Tick();
+                if (audio != null && !_offline) EnqueueLocked(audio);
+            }
         }
 
-        private void Emit(IList<string> lines)
+        /// <summary>Queue a reply for delivery after the response delay. Caller must hold <see cref="_sync"/>.</summary>
+        private void EnqueueLocked(string line)
         {
-            if (lines.Count == 0) return;
-            Task.Delay(ResponseDelayMs).ContinueWith(_ =>
+            _pending.Enqueue(new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMilliseconds(ResponseDelayMs), line));
+            if (_draining) return;
+            _draining = true;
+            Task.Run(Drain);
+        }
+
+        /// <summary>Single FIFO dispatcher: delivers queued replies one at a time, so they are never reordered or concurrent</summary>
+        private void Drain()
+        {
+            while (true)
             {
+                KeyValuePair<DateTime, string> next;
+                lock (_sync)
+                {
+                    if (_pending.Count == 0)
+                    {
+                        _draining = false;
+                        return;
+                    }
+                    next = _pending.Peek();
+                }
+
+                var wait = next.Key - DateTime.UtcNow;
+                if (wait > TimeSpan.Zero) Thread.Sleep(wait);
+
+                lock (_sync) _pending.Dequeue();
+
                 var handler = TextReceived;
-                if (handler == null) return;
-                foreach (var line in lines)
-                    handler(this, new GenericCommMethodReceiveTextArgs(line + "\r\n"));
-            });
+                if (handler != null) handler(this, new GenericCommMethodReceiveTextArgs(next.Value + "\r\n"));
+            }
         }
     }
 }
